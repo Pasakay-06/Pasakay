@@ -1,0 +1,75 @@
+%% PASAKAY - Whole-application development methodology (single main flowchart)
+%% Grounded in repository evidence @ commit 47458c3:
+%% - Git history: 24 commits 2026-09-15 -> 2026-10-17, 4 merged pull requests
+%% - Migration file timestamps: 2026-09-06 (driver prototype) -> 2026-09-11 (admin
+%%   system) -> 2026-09-15/17 (monorepo consolidation, booking+push) -> 2026-10 (rework)
+%% - CI: .github/workflows/deploy-admin.yml ; distribution: debug APKs
+%% Companion narrative: docs/defense/whole-application-development-methodology.md
+flowchart TD
+
+  subgraph PLAN["STAGE A - Planning and analysis"]
+    A1["1 · Define the problem and scope<br/>Digitize SSLTODA's paper driver roster<br/>Roles: commuter · driver · research admin<br/>Fixed exclusions: no GPS, no payment, no dispatch<br/>(recorded in the in-app Terms)"]
+    A2{"Scope and role<br/>requirements agreed?<br/>(project brief)"}
+    A3["2 · Plan the system shape<br/>Three apps, one backend:<br/>driver app (Android) · customer app (Android) ·<br/>system admin console (web) on one Supabase project"]
+    A1 --> A2
+    A2 -- "no · refine" --> A1
+    A2 -- "yes" --> A3
+  end
+
+  subgraph DESIGN["STAGE B - Design, database and environment"]
+    B1["3 · Prepare the development environment<br/>Flutter/Dart SDK · Android build tools<br/>Git + GitHub repository · per-app .env configuration"]
+    B2["4 · Model the data first<br/>Terminals, shifts, drivers, commuters,<br/>ride requests, bookings, reviews, notifications<br/>Tool: PostgreSQL with dated migration files<br/>as the design record"]
+    B3["5 · Put the business rules inside the database<br/>Row-level security on user tables · SECURITY DEFINER<br/>workflow functions · scheduled pg_cron jobs<br/>Principle: the server refuses what clients must not do"]
+    B4["6 · Set up continuous deployment early<br/>GitHub Action builds the admin web app and<br/>publishes it to GitHub Pages on every admin change"]
+    B2 --> B3 --> B4
+    A3 --> B1
+    B1 --> B2
+  end
+
+  subgraph BUILD["STAGE C - Application development (iterative feature cycles)"]
+    C1["7 · Build each role app in Flutter/Dart<br/>Driver: bookings, trips, reviews, profile<br/>Commuter: terminal browsing, contacts, history<br/>Admin: management web console"]
+    C2["8 · Add registration and login to every role<br/>Mobile-number identity mapped to Supabase Auth<br/>New account pending -> admin approval before use"]
+    C3["9 · Implement the ride workflow in database functions<br/>Request -> accept/reject -> booking -> complete/flag<br/>Reviews refresh driver ratings automatically"]
+    C4["10 · Connect external services<br/>Firebase Cloud Messaging for pushes via<br/>Supabase Edge Functions · device dialer/SMS passthrough"]
+    C5["11 · Add research instrumentation<br/>Foreground sessions + heartbeats, action audit log,<br/>live admin dashboard columns"]
+    C1 --> C2 --> C3 --> C4 --> C5
+  end
+
+  subgraph QA["STAGE D - Testing and defect correction (forced loop)"]
+    D1{"12 · Static analysis + unit tests pass?<br/>flutter analyze clean · 27 unit tests<br/>(validation, routing, forms, history, audit parsing)"}
+    D2["13 · Fix defects in the feature branch<br/>Recorded example: three successive fixes for one<br/>Postgres parameter rule before it merged"]
+    D3{"Manual checks on device<br/>and read-only database<br/>snapshot pass?"}
+    D4["14 · Correct device-level issues<br/>fix config or build, re-test"]
+    D1 -- "no" --> D2
+    D2 --> D1
+    D1 -- "yes" --> D3
+    D3 -- "no" --> D4
+    D4 --> D3
+  end
+
+  subgraph SHIP["STAGE E - Integration, build and deployment"]
+    E1{"15 · Feature cycle complete?<br/>open a pull request and review the branch<br/>(4 merged PRs record this step)"}
+    E2["16 · Merge to main - the monorepo trunk<br/>apps/{driver,customer,admin} + shared SQL migrations<br/>+ GitHub workflow + documentation"]
+    E3{"17 · Build and deploy the deliverables<br/>flutter build apk -> test APKs to devices<br/>GitHub Actions -> admin web to GitHub Pages"}
+    E4["18 · Fix build or config failures<br/>rebuild, re-request checks"]
+    E5["19 · Deploy the finished artifacts<br/>APK installed on members' phones (debug builds)<br/>admin console live on GitHub Pages"]
+    D3 -- "yes" --> E1
+    E1 -- "not yet" --> D1
+    E1 -- "yes" --> E2
+    E2 --> E3
+    E3 -- "fails" --> E4
+    E4 --> E3
+    E3 -- "succeeds" --> E5
+  end
+
+  subgraph FINISH["STAGE F - Final verification and documentation"]
+    F1["20 · Verify the running system against requirements<br/>live database checks · real-device use<br/>late requirement handled: TODA plate replaced<br/>the license field (association feedback)"]
+    F2{"System behaves correctly<br/>on the live stack?<br/>(known gaps stay open: device-level push,<br/>manual DB re-check after password rotation)"}
+    F3["21 · Freeze scope, document for the defense<br/>legal text release + system-analysis docs<br/>+ defense validation suite (Oct 17)"]
+    F4["COMPLETE<br/>Verified, committed system published<br/>GitHub main + deployed admin + device APKs"]
+    E5 --> F1
+    F1 --> F2
+    F2 -- "no · rework needed" --> C1
+    F2 -- "yes" --> F3
+    F3 --> F4
+  end
