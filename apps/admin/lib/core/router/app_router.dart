@@ -19,23 +19,45 @@ import '../providers/session_provider.dart';
 final _rootKey = GlobalKey<NavigatorState>();
 
 final routerProvider = Provider<GoRouter>((ref) {
-  final session = ref.watch(sessionProvider);
+  final refresh = ValueNotifier(0);
+  ref.onDispose(refresh.dispose);
+  ref.listen(sessionProvider, (_, _) => refresh.value++);
 
   return GoRouter(
     navigatorKey: _rootKey,
     initialLocation: '/overview',
-    refreshListenable: _RouterRefresh(ref),
+    refreshListenable: refresh,
     redirect: (context, state) {
-      final loading = session.isLoading;
-      final isVerifiedAdmin = session.value != null;
-      final loggingIn = state.matchedLocation == '/login';
+      final session = ref.read(sessionProvider);
+      final location = state.matchedLocation;
+      final onLogin = location == '/login';
+      final onSplash = location == '/splash';
+      final isVerifiedAdmin = session.asData?.value != null;
 
-      if (loading) return null;
-      if (!isVerifiedAdmin) return loggingIn ? null : '/login';
-      if (isVerifiedAdmin && loggingIn) return '/overview';
+      if (session.isLoading && !isVerifiedAdmin) {
+        if (onLogin || onSplash) return null;
+        return Uri(
+          path: '/splash',
+          queryParameters: {'from': state.uri.toString()},
+        ).toString();
+      }
+
+      if (!isVerifiedAdmin) return onLogin ? null : '/login';
+
+      if (onSplash) {
+        final from = state.uri.queryParameters['from'];
+        return from != null && from.startsWith('/') ? from : '/overview';
+      }
+      if (onLogin) return '/overview';
       return null;
     },
     routes: [
+      GoRoute(
+        path: '/splash',
+        builder: (_, _) => const Scaffold(
+          body: Center(child: CircularProgressIndicator()),
+        ),
+      ),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       ShellRoute(
         builder: (context, state, child) => AdminShell(child: child),
@@ -69,11 +91,3 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
-
-class _RouterRefresh extends ChangeNotifier {
-  _RouterRefresh(this.ref) {
-    ref.listen(sessionProvider, (_, _) => notifyListeners());
-  }
-
-  final Ref ref;
-}

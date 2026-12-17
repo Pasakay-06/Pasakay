@@ -14,14 +14,15 @@ final authStateProvider = StreamProvider<AuthState>((ref) {
 });
 
 class SessionController extends AsyncNotifier<AdminProfile?> {
+  bool _loggingIn = false;
+
   @override
   Future<AdminProfile?> build() async {
     ref.listen(authStateProvider, (_, next) {
       next.whenData((auth) {
         if (auth.event == AuthChangeEvent.signedOut) {
           state = const AsyncData(null);
-        } else if (auth.event == AuthChangeEvent.signedIn ||
-            auth.event == AuthChangeEvent.initialSession) {
+        } else if (auth.event == AuthChangeEvent.signedIn && !_loggingIn) {
           refresh();
         }
       });
@@ -31,33 +32,44 @@ class SessionController extends AsyncNotifier<AdminProfile?> {
 
   Future<AdminProfile?> _load() async {
     final admin = await ref.read(adminRepositoryProvider).fetchCurrentAdmin();
-    if (admin == null && SupabaseConfig.client.auth.currentUser != null) {
+    if (admin == null &&
+        !_loggingIn &&
+        SupabaseConfig.client.auth.currentUser != null) {
       await SupabaseConfig.client.auth.signOut();
     }
     return admin;
   }
 
   Future<void> refresh() async {
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(_load);
+    final next = await AsyncValue.guard(_load);
+    if (!_loggingIn) state = next;
   }
 
   Future<void> login(String email, String password) async {
-    state = const AsyncLoading();
-    final next = await AsyncValue.guard(() async {
-      await SupabaseConfig.client.auth.signInWithPassword(
+    final auth = SupabaseConfig.client.auth;
+    _loggingIn = true;
+    try {
+      await auth.signInWithPassword(
         email: email.trim().toLowerCase(),
         password: password,
       );
       final admin = await ref.read(adminRepositoryProvider).fetchCurrentAdmin();
       if (admin == null) {
-        await SupabaseConfig.client.auth.signOut();
         throw Exception('This account is not an active system administrator.');
       }
-      return admin;
-    });
-    state = next;
-    if (next.hasError) throw next.error!;
+      state = AsyncData(admin);
+    } catch (_) {
+      if (auth.currentSession != null) {
+        try {
+          await auth.signOut();
+        } catch (_) {
+          // Keep the original login error
+        }
+      }
+      rethrow;
+    } finally {
+      _loggingIn = false;
+    }
   }
 
   Future<void> logout() async {
@@ -65,8 +77,7 @@ class SessionController extends AsyncNotifier<AdminProfile?> {
     state = const AsyncData(null);
   }
 
-  /// True only after sign-in AND the admin role check have both succeeded.
-  bool get isVerifiedAdmin => state.value != null;
+  bool get isVerifiedAdmin => state.asData?.value != null;
 }
 
 final sessionProvider =

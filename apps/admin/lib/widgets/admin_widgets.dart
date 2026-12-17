@@ -59,7 +59,7 @@ String friendlyError(Object error) {
   }
 
   // Fallback: strip the exception class prefix
-  return message.replaceFirst(RegExp(r'^[A-Za-z]+(?:Exception|Error): '), '');
+  return message.replaceFirst(RegExp(r'^[A-Za-z]*(?:Exception|Error): '), '');
 }
 
 void showError(BuildContext context, Object error) {
