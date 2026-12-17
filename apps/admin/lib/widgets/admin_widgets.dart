@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -6,9 +8,58 @@ import '../core/theme/app_colors.dart';
 import '../models/admin_models.dart';
 
 String friendlyError(Object error) {
+  // Auth errors from Supabase Auth (invalid credentials, unconfirmed email, etc.)
+  if (error is AuthException) {
+    final msg = error.message.toLowerCase();
+    if (msg.contains('invalid_credentials') ||
+        msg.contains('invalid login') ||
+        msg.contains('wrong password')) {
+      return 'Invalid email or password. Please try again.';
+    }
+    if (msg.contains('email_not_confirmed') ||
+        msg.contains('email not confirmed')) {
+      return 'Please confirm your email before signing in.';
+    }
+    if (msg.contains('too_many_requests') || msg.contains('too many')) {
+      return 'Too many failed attempts. Please try again later.';
+    }
+    if (msg.contains('user_not_found') || msg.contains('user not found')) {
+      return 'No account found with this email address.';
+    }
+    return error.message.isNotEmpty ? error.message : 'Authentication failed.';
+  }
+
+  // Database errors from Supabase PostgREST
   if (error is PostgrestException) return error.message;
-  if (error is AuthException) return error.message;
-  return error.toString().replaceFirst(RegExp(r'^[A-Za-z]+(?:Exception|Error): '), '');
+
+  final message = error.toString();
+
+  // Network / connection errors
+  if (error is SocketException) {
+    return 'No internet connection. Please check your network.';
+  }
+
+  // Fetch / HTTP client errors (e.g. unreachable Supabase URL, DNS failure)
+  if (message.contains('Failed to fetch') ||
+      message.contains('Connection refused') ||
+      message.contains('Host not found') ||
+      message.contains('DNS') ||
+      message.contains('connection reset')) {
+    return 'Unable to connect to the server. Please check your internet connection.';
+  }
+
+  if (message.contains('401') || message.contains('Unauthorized')) {
+    return 'Unauthorized access. Please sign in again.';
+  }
+  if (message.contains('404') || message.contains('Not Found')) {
+    return 'Server endpoint not found. Please contact support.';
+  }
+  if (message.contains('500') || message.contains('Internal Server Error')) {
+    return 'Server error. Please try again later.';
+  }
+
+  // Fallback: strip the exception class prefix
+  return message.replaceFirst(RegExp(r'^[A-Za-z]+(?:Exception|Error): '), '');
 }
 
 void showError(BuildContext context, Object error) {

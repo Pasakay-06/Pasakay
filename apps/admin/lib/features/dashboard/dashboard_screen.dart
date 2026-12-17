@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/providers/session_provider.dart';
 import '../../models/admin_models.dart';
+import '../../services/supabase_config.dart';
 import '../../widgets/admin_widgets.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
@@ -14,12 +15,15 @@ class DashboardScreen extends ConsumerStatefulWidget {
 }
 
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
-  late Future<Overview> _future;
+  Future<Overview>? _future;
 
   @override
   void initState() {
     super.initState();
-    _future = ref.read(adminRepositoryProvider).fetchOverview();
+    final session = SupabaseConfig.client.auth.currentSession;
+    if (session != null) {
+      _future = ref.read(adminRepositoryProvider).fetchOverview();
+    }
   }
 
   void _reload() {
@@ -44,6 +48,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 FilledButton(onPressed: _reload, child: const Text('Retry')),
               ],
             ),
+          );
+        }
+        if (_future == null) {
+          return const Padding(
+            padding: EdgeInsets.all(28),
+            child: Text('Please sign in to view the dashboard.'),
           );
         }
         if (!snapshot.hasData) {
