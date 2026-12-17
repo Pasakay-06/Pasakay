@@ -27,12 +27,12 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: _RouterRefresh(ref),
     redirect: (context, state) {
       final loading = session.isLoading;
-      final signedIn = session.value != null;
+      final isVerifiedAdmin = session.value != null;
       final loggingIn = state.matchedLocation == '/login';
 
       if (loading) return null;
-      if (!signedIn && !loggingIn) return '/login';
-      if (signedIn && loggingIn) return '/overview';
+      if (!isVerifiedAdmin) return loggingIn ? null : '/login';
+      if (isVerifiedAdmin && loggingIn) return '/overview';
       return null;
     },
     routes: [

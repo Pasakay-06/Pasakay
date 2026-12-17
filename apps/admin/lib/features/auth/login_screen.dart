@@ -19,6 +19,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _password = TextEditingController();
   bool _obscure = true;
   bool _submitting = false;
+  AutovalidateMode _autovalidate = AutovalidateMode.disabled;
 
   @override
   void dispose() {
@@ -27,16 +28,51 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
+  String? _validateEmail(String? value) {
+    final email = value?.trim() ?? '';
+    if (email.isEmpty) return 'Email is required';
+    if (!RegExp(r'^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$').hasMatch(email)) {
+      return 'Enter a valid email address';
+    }
+    return null;
+  }
+
+  String? _validatePassword(String? value) {
+    if (value == null || value.trim().isEmpty) return 'Password is required';
+    return null;
+  }
+
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_submitting) return;
+    if (!_formKey.currentState!.validate()) {
+      setState(() => _autovalidate = AutovalidateMode.onUserInteraction);
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+    // Captured before the await, so it still works if a redirect disposes this screen
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final notifier = ref.read(sessionProvider.notifier);
     setState(() => _submitting = true);
+
     try {
-      await ref.read(sessionProvider.notifier).login(
-            _email.text,
-            _password.text,
-          );
+      await notifier.login(_email.text.trim(), _password.text);
     } catch (error) {
-      if (mounted) showError(context, error);
+      if (!navigator.mounted) return;
+      await showDialog<void>(
+        context: navigator.context,
+        builder: (dialogContext) => AlertDialog(
+          icon: const Icon(Icons.error_outline),
+          title: const Text('Sign in failed'),
+          content: Text(friendlyError(error)),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -52,6 +88,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             padding: const EdgeInsets.all(24),
             child: Form(
               key: _formKey,
+              autovalidateMode: _autovalidate,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -70,8 +107,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     controller: _email,
                     keyboardType: TextInputType.emailAddress,
                     decoration: const InputDecoration(labelText: 'Email'),
-                    validator: (v) =>
-                        v == null || !v.contains('@') ? 'Enter the admin email' : null,
+                    validator: _validateEmail,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
@@ -86,8 +122,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                       ),
                     ),
-                    validator: (v) =>
-                        v == null || v.isEmpty ? 'Enter the password' : null,
+                    validator: _validatePassword,
                     onFieldSubmitted: (_) => _submit(),
                   ),
                   const SizedBox(height: 18),

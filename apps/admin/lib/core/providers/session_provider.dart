@@ -64,6 +64,9 @@ class SessionController extends AsyncNotifier<AdminProfile?> {
     await SupabaseConfig.client.auth.signOut();
     state = const AsyncData(null);
   }
+
+  /// True only after sign-in AND the admin role check have both succeeded.
+  bool get isVerifiedAdmin => state.value != null;
 }
 
 final sessionProvider =
