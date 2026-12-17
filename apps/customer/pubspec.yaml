@@ -1,7 +1,7 @@
 name: pasakay_customer
 description: Pasakay customer app — terminals, drivers, call/SMS, reviews via Supabase.
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: ^3.13.2

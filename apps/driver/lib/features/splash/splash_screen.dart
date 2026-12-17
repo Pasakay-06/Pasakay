@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/providers/session_provider.dart';
+import '../../core/theme/app_colors.dart';
 import '../../widgets/common_widgets.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -14,6 +16,8 @@ class SplashScreen extends ConsumerStatefulWidget {
 
 class _SplashScreenState extends ConsumerState<SplashScreen>
     with SingleTickerProviderStateMixin {
+  static const String appVersion = 'v1.0.1+2';
+
   late final AnimationController _controller;
   late final Animation<double> _fade;
   late final Animation<Offset> _slide;
@@ -64,9 +68,23 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
               child: SlideTransition(
                 position: _slide,
                 // Keep lockup in the clear upper/mid area above the skyline.
-                child: const Align(
+                child: Align(
                   alignment: Alignment(0, -0.25),
-                  child: BrandHeader(),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      BrandHeader(),
+                      const SizedBox(height: 12),
+                      Text(
+                        _SplashScreenState.appVersion,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          color: AppColors.textMuted,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

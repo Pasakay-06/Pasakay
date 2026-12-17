@@ -40,6 +40,9 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen>
   RealtimeChannel? _requestChannel;
   RealtimeChannel? _bookingChannel;
   Timer? _pollTimer;
+  Timer? _requestCooldown;
+  Timer? _followCooldown;
+  static const Duration _tapCooldown = Duration(milliseconds: 800);
 
   @override
   void initState() {
@@ -50,6 +53,8 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen>
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _requestCooldown?.cancel();
+    _followCooldown?.cancel();
     unawaited(_requestChannel?.unsubscribe());
     unawaited(_bookingChannel?.unsubscribe());
     super.dispose();
@@ -75,6 +80,7 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen>
       _bindLiveUpdates();
     } catch (e) {
       if (!mounted) return;
+      debugPrint('[DriverProfile] _load error: $e');
       setState(() {
         _error = AuthValidators.friendlyError(e);
         _loading = false;
@@ -90,7 +96,9 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen>
       if (!mounted) return;
       setState(() => _ctx = ctx);
       _syncPolling();
-    } catch (_) {}
+    } catch (_) {
+      debugPrint('[DriverProfile] _refreshContext failed silently');
+    }
   }
 
   void _bindLiveUpdates() {
@@ -128,6 +136,9 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen>
   Future<void> _toggleFollow() async {
     final driver = _driver;
     if (driver == null || _followBusy) return;
+    // Debounce: ignore rapid repeated taps.
+    if (_followCooldown?.isActive ?? false) return;
+    _followCooldown = Timer(_tapCooldown, () {});
     setState(() => _followBusy = true);
     try {
       final repo = ref.read(customerRepositoryProvider);
@@ -140,6 +151,7 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen>
       setState(() => _following = !_following);
     } catch (e) {
       if (mounted) {
+        debugPrint('[DriverProfile] follow error: $e');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(AuthValidators.friendlyError(e))),
         );
@@ -187,6 +199,9 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen>
     if (confirmed != true) return;
 
     if (!mounted) return;
+    // Debounce: ignore rapid repeated taps.
+    if (_requestCooldown?.isActive ?? false) return;
+    _requestCooldown = Timer(_tapCooldown, () {});
     setState(() => _requestBusy = true);
     try {
       await ref.read(customerRepositoryProvider).createRideRequest(driver.id);
@@ -196,6 +211,7 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen>
       _syncPolling();
     } catch (e) {
       if (!mounted) return;
+      debugPrint('[DriverProfile] send request error: $e');
       messenger.showSnackBar(
         SnackBar(content: Text(AuthValidators.friendlyError(e))),
       );

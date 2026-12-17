@@ -248,6 +248,8 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen>
                       children: [
                         Text(
                           terminalName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.plusJakartaSans(
                             fontWeight: FontWeight.w700,
                             fontSize: 14,

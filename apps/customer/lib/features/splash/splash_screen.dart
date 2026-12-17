@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/providers/session_provider.dart';
+import '../../core/theme/app_colors.dart';
 import '../../widgets/common_widgets.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -13,6 +15,8 @@ class SplashScreen extends ConsumerStatefulWidget {
 }
 
 class _SplashScreenState extends ConsumerState<SplashScreen> {
+  static const String appVersion = 'v1.0.1+2';
+
   @override
   void initState() {
     super.initState();
@@ -39,7 +43,21 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
       body: SkylineBackground(
         child: SafeArea(
           child: Center(
-            child: BrandHeader(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const BrandHeader(),
+                const SizedBox(height: 12),
+                Text(
+                  appVersion,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    color: AppColors.textMuted,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

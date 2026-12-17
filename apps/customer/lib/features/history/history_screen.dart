@@ -86,61 +86,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> with ScreenAudit 
   }
 
   Future<void> _reportBooking(BookingRecord booking) async {
-    final reasonCtrl = TextEditingController();
-    // Capture the messenger before any async gap: after the report RPC the
-    // page may be covered or mid-navigation (e.g. auto review redirect),
-    // and looking it up from a stale context trips deactivation asserts.
     final messenger = ScaffoldMessenger.of(context);
-    bool ok = false;
-    String reason = '';
-    try {
-      final result = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Report rider'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Reporting a finished trip disables review for this booking.',
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: reasonCtrl,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Reason',
-                  hintText: 'Describe the issue',
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Submit report'),
-            ),
-          ],
-        ),
-      );
-      ok = result == true;
-      reason = reasonCtrl.text.trim();
-    } finally {
-      reasonCtrl.dispose();
-    }
-    if (!ok || reason.isEmpty) {
-      if (ok && mounted) {
-        messenger.showSnackBar(
-          const SnackBar(content: Text('A reason is required.')),
-        );
-      }
-      return;
-    }
+
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (_) => const _ReportReasonDialog(),
+    );
+    if (reason == null || !mounted) return;
+
     try {
       await ref
           .read(customerRepositoryProvider)
@@ -148,7 +101,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> with ScreenAudit 
       if (!mounted) return;
       messenger.showSnackBar(
         const SnackBar(
-          content: Text('Rider reported. Review is no longer available.'),
+          content: Text(
+            'Driver reported. Review is no longer available.',
+          ),
         ),
       );
       await _load();
@@ -306,6 +261,76 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> with ScreenAudit 
                 ],
               ),
             ),
+    );
+  }
+}
+
+class _ReportReasonDialog extends StatefulWidget {
+  const _ReportReasonDialog();
+
+  @override
+  State<_ReportReasonDialog> createState() => _ReportReasonDialogState();
+}
+
+class _ReportReasonDialogState extends State<_ReportReasonDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _reason = TextEditingController();
+  bool _closing = false;
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  void _cancel() {
+    if (_closing) return;
+    _closing = true;
+    Navigator.of(context).pop();
+  }
+
+  void _submit() {
+    if (_closing || !_formKey.currentState!.validate()) return;
+    _closing = true;
+    Navigator.of(context).pop(_reason.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Report driver'),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Reporting a finished trip disables review for this booking.',
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _reason,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Reason',
+                  hintText: 'Describe the issue',
+                ),
+                validator: (v) =>
+                    (v ?? '').trim().isEmpty ? 'A reason is required.' : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: _cancel, child: const Text('Cancel')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+          onPressed: _submit,
+          child: const Text('Submit report'),
+        ),
+      ],
     );
   }
 }

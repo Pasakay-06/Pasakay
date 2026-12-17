@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -25,11 +26,18 @@ final authStateProvider = StreamProvider<AuthState>((ref) {
 });
 
 class SessionController extends AsyncNotifier<Commuter?> {
+  int _refreshId = 0;
+
   @override
   Future<Commuter?> build() async {
     ref.listen(authStateProvider, (_, next) {
       next.whenData((auth) {
+        debugPrint(
+          '[Session] Auth event: ${auth.event}, '
+          'user: ${auth.session?.user.id ?? 'none'}',
+        );
         if (auth.event == AuthChangeEvent.signedOut) {
+          debugPrint('[Session] signedOut received — clearing session');
           // Keep a settled null session so auth screens are not remounted.
           if (state.hasValue && state.value == null) return;
           state = const AsyncData(null);
@@ -46,23 +54,28 @@ class SessionController extends AsyncNotifier<Commuter?> {
     );
   }
 
-  Future<void> refresh() async {
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(() async {
-      return _requireUsableSession(
-        await ref.read(authServiceProvider).fetchCurrentCommuter(),
-      );
-    });
-  }
+  Future<void> refresh() => _refreshQuietly();
 
   Future<void> _refreshQuietly() async {
+    final id = ++_refreshId;
+    final auth = ref.read(authServiceProvider);
+
     try {
       final next = await _requireUsableSession(
-        await ref.read(authServiceProvider).fetchCurrentCommuter(),
+        await auth.fetchCurrentCommuter(),
       );
+      if (id != _refreshId) return; // a newer refresh has started
+      if (next != null && auth.currentUser == null) return; // logged out meanwhile
       state = AsyncData(next);
-    } catch (_) {
-      state = const AsyncData(null);
+    } catch (e, st) {
+      debugPrint('[Session] refresh failed: $e');
+      debugPrintStack(stackTrace: st);
+      if (id != _refreshId) return;
+      if (auth.currentUser == null) {
+        state = const AsyncData(null);
+      } else {
+        debugPrint('[Session] still authenticated, keeping current state');
+      }
     }
   }
 
@@ -95,6 +108,7 @@ class SessionController extends AsyncNotifier<Commuter?> {
   /// cannot stay signed in.
   Future<Commuter?> _requireUsableSession(Commuter? commuter) async {
     if (commuter == null) {
+      debugPrint('[Session] _requireUsableSession: commuter is null');
       if (ref.read(authServiceProvider).currentUser != null) {
         await ref.read(authServiceProvider).logout();
       }
@@ -103,6 +117,9 @@ class SessionController extends AsyncNotifier<Commuter?> {
     if (commuter.status == 'active') {
       return commuter;
     }
+    debugPrint(
+      '[Session] _requireUsableSession: commuter status is ${commuter.status}',
+    );
     await ref.read(authServiceProvider).logout();
     return null;
   }
