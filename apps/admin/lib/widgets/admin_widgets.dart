@@ -8,58 +8,73 @@ import '../core/theme/app_colors.dart';
 import '../models/admin_models.dart';
 
 String friendlyError(Object error) {
-  // Auth errors from Supabase Auth (invalid credentials, unconfirmed email, etc.)
-  if (error is AuthException) {
-    final msg = error.message.toLowerCase();
-    if (msg.contains('invalid_credentials') ||
-        msg.contains('invalid login') ||
-        msg.contains('wrong password')) {
-      return 'Invalid email or password. Please try again.';
-    }
-    if (msg.contains('email_not_confirmed') ||
-        msg.contains('email not confirmed')) {
-      return 'Please confirm your email before signing in.';
-    }
-    if (msg.contains('too_many_requests') || msg.contains('too many')) {
-      return 'Too many failed attempts. Please try again later.';
-    }
-    if (msg.contains('user_not_found') || msg.contains('user not found')) {
-      return 'No account found with this email address.';
-    }
-    return error.message.isNotEmpty ? error.message : 'Authentication failed.';
-  }
-
-  // Database errors from Supabase PostgREST
-  if (error is PostgrestException) return error.message;
-
-  final message = error.toString();
+  final message = error.toString().toLowerCase();
 
   // Network / connection errors
-  if (error is SocketException) {
-    return 'No internet connection. Please check your network.';
-  }
-
-  // Fetch / HTTP client errors (e.g. unreachable Supabase URL, DNS failure)
-  if (message.contains('Failed to fetch') ||
-      message.contains('Connection refused') ||
-      message.contains('Host not found') ||
-      message.contains('DNS') ||
+  if (error is SocketException ||
+      message.contains('failed to fetch') ||
+      message.contains('connection refused') ||
+      message.contains('host not found') ||
+      message.contains('dns') ||
       message.contains('connection reset')) {
     return 'Unable to connect to the server. Please check your internet connection.';
   }
 
-  if (message.contains('401') || message.contains('Unauthorized')) {
-    return 'Unauthorized access. Please sign in again.';
-  }
-  if (message.contains('404') || message.contains('Not Found')) {
-    return 'Server endpoint not found. Please contact support.';
-  }
-  if (message.contains('500') || message.contains('Internal Server Error')) {
-    return 'Server error. Please try again later.';
+  // Auth errors from Supabase Auth
+  if (error is AuthException) {
+    if (message.contains('invalid_credentials') ||
+        message.contains('invalid login') ||
+        message.contains('wrong password')) {
+      return 'Invalid email or password. Please try again.';
+    }
+    if (message.contains('email_not_confirmed') ||
+        message.contains('email not confirmed')) {
+      return 'Please confirm your email before signing in.';
+    }
+    if (message.contains('too_many_requests') ||
+        message.contains('too many')) {
+      return 'Too many failed attempts. Please try again later.';
+    }
+    if (message.contains('user_not_found') ||
+        message.contains('user not found')) {
+      return 'No account found with this email address.';
+    }
+    return 'Authentication failed. Please try again.';
   }
 
-  // Fallback: strip the exception class prefix
-  return message.replaceFirst(RegExp(r'^[A-Za-z]*(?:Exception|Error): '), '');
+  // Database errors from Supabase PostgREST
+  if (error is PostgrestException) {
+    final dbMsg = error.message.toLowerCase();
+    if (dbMsg.contains('permission') || dbMsg.contains('unauthorized')) {
+      return 'You do not have permission to do this.';
+    }
+    if (dbMsg.contains('not found')) {
+      return 'The requested information could not be found.';
+    }
+    if (dbMsg.contains('duplicate') || dbMsg.contains('already exists')) {
+      return 'This information already exists.';
+    }
+    return 'The database could not complete this request.';
+  }
+
+  // HTTP status codes
+  if (message.contains('401') || message.contains('unauthorized')) {
+    return 'Your session has expired. Please sign in again.';
+  }
+  if (message.contains('403') || message.contains('forbidden')) {
+    return 'You are not allowed to access this.';
+  }
+  if (message.contains('404') || message.contains('not found')) {
+    return 'The page or information you are looking for could not be found.';
+  }
+  if (message.contains('500') ||
+      message.contains('internal server error') ||
+      message.contains('service unavailable')) {
+    return 'The server is having trouble. Please try again later.';
+  }
+
+  // Fallback: simple, no technical jargon
+  return 'Something went wrong. Please try again.';
 }
 
 void showError(BuildContext context, Object error) {
